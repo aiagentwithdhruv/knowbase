@@ -1,0 +1,178 @@
+# =============================================================================
+# docker-compose.yml — KnowBase local development stack
+#
+# Services:
+#   backend  — FastAPI server (REST + WebSocket)
+#   worker   — Async ingestion, transcription, summarization workers
+#   frontend — Next.js web app (admin + employee UI)
+#   redis    — Cache + job queue (Bull/Celery)
+#
+# Usage:
+#   docker compose up               # Start all services
+#   docker compose up backend       # Start only the API server
+#   docker compose logs -f backend  # Follow logs for a single service
+#   docker compose down             # Stop all services
+#   docker compose down -v          # Stop and remove volumes
+#
+# Note: Supabase (PostgreSQL + pgvector + Auth) is run separately via
+#       `supabase start` (local) or pointed to a hosted Supabase project
+#       via SUPABASE_URL / DATABASE_URL env vars.
+# =============================================================================
+
+version: "3.9"
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # Redis — Cache and job queue backend
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: knowbase_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - knowbase_net
+
+  # ---------------------------------------------------------------------------
+  # Backend — FastAPI REST + WebSocket server
+  # ---------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: knowbase_backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # Supabase
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - DATABASE_URL=${DATABASE_URL}
+      # OpenAI
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      # Deepgram (meeting transcription)
+      - DEEPGRAM_API_KEY=${DEEPGRAM_API_KEY}
+      # Redis
+      - REDIS_URL=redis://redis:6379/0
+      # AWS S3
+      - AWS_S3_BUCKET=${AWS_S3_BUCKET}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      # App
+      - APP_ENV=${APP_ENV:-development}
+      - API_BASE_URL=http://localhost:8000
+      - FRONTEND_URL=http://localhost:3000
+      - JWT_SECRET=${JWT_SECRET}
+      # Observability
+      - SENTRY_DSN=${SENTRY_DSN:-}
+    volumes:
+      # Hot reload in development
+      - ./backend:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - knowbase_net
+    command: >
+      uvicorn app.main:app
+        --host 0.0.0.0
+        --port 8000
+        --reload
+        --log-level info
+
+  # ---------------------------------------------------------------------------
+  # Worker — Background ingestion and processing workers
+  # Runs document parsing, chunking, embedding, Deepgram transcription,
+  # and GPT-4o meeting summarization as async background tasks.
+  # ---------------------------------------------------------------------------
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: knowbase_worker
+    restart: unless-stopped
+    environment:
+      # Same env as backend — workers share all integrations
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - DATABASE_URL=${DATABASE_URL}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - DEEPGRAM_API_KEY=${DEEPGRAM_API_KEY}
+      - REDIS_URL=redis://redis:6379/0
+      - AWS_S3_BUCKET=${AWS_S3_BUCKET}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - APP_ENV=${APP_ENV:-development}
+      - SENTRY_DSN=${SENTRY_DSN:-}
+    volumes:
+      - ./backend:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - knowbase_net
+    command: python -m app.workers.main
+
+  # ---------------------------------------------------------------------------
+  # Frontend — Next.js web application
+  # Serves both /admin/* (Admin Panel) and / (Employee UI) routes.
+  # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: knowbase_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+      - NEXT_PUBLIC_SUPABASE_URL=${SUPABASE_URL}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+      - NEXT_PUBLIC_APP_ENV=${APP_ENV:-development}
+    volumes:
+      # Hot reload in development (exclude node_modules)
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - knowbase_net
+    command: npm run dev
+
+# =============================================================================
+# Volumes
+# =============================================================================
+volumes:
+  redis_data:
+    driver: local
+
+# =============================================================================
+# Networks
+# =============================================================================
+networks:
+  knowbase_net:
+    driver: bridge
