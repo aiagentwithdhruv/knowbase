@@ -1,0 +1,35 @@
+# Core
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic[email]==2.10.4
+pydantic-settings==2.7.1
+
+# Auth
+python-jose[cryptography]==3.3.0
+
+# HTTP
+httpx==0.28.1
+
+# AI
+openai==1.59.7
+deepgram-sdk==3.9.0
+tiktoken==0.8.0
+numpy==2.2.1
+
+# Database
+supabase==2.12.0
+
+# Cache / Queue
+redis==5.2.1
+
+# AWS
+boto3==1.36.3
+
+# Document parsing
+PyPDF2==3.0.1
+python-docx==1.1.2
+python-multipart==0.0.20
+
+# Observability
+sentry-sdk[fastapi]==2.19.2
+structlog==24.4.0

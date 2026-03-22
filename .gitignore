@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Build
+frontend/.next/
+frontend/out/
+backend/__pycache__/
+backend/**/__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Environment
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Testing
+.coverage
+htmlcov/
+.pytest_cache/
+coverage/
+
+# Build artifacts
+*.egg-info/
+dist/
+build/
+tsconfig.tsbuildinfo
+frontend/tsconfig.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+
+# Agent memory (local only)
+.claude/

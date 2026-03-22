@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+@theme inline {
+  --color-brand: #0a66c2;
+  --color-brand-hover: #004182;
+  --color-surface: #ffffff;
+  --color-bg: #f3f6f8;
+  --color-border: #e5e7eb;
+  --color-input-border: #d1d5db;
+  --color-text-primary: #111827;
+  --color-text-muted: #6b7280;
+  --color-success: #057642;
+  --color-warning: #b45309;
+  --color-error: #b91c1c;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background-color: #f3f6f8;
+  color: #111827;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* Streaming cursor */
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.streaming-cursor::after {
+  content: "▊";
+  animation: blink 1s step-end infinite;
+  color: #0a66c2;
+  font-size: 0.875rem;
+}

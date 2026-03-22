@@ -1,19 +1,93 @@
 # KnowBase — Enterprise AI Knowledge Copilot
 
-KnowBase is an enterprise-grade SaaS platform that turns scattered documents, wikis, and meeting recordings into a searchable, AI-powered knowledge base. Employees ask questions in natural language; KnowBase retrieves the right sources and answers with citations.
+> Turn scattered documents, meetings, and tribal knowledge into an AI-powered brain your entire team can query.
 
-Part of the **Zero-to-Production AI Product Engineering** course (Project P8).
+[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![Next.js](https://img.shields.io/badge/Next.js-16+-000000?logo=next.js&logoColor=white)](https://nextjs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5+-3178C6?logo=typescript&logoColor=white)](https://typescriptlang.org)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
 
-## What It Does
+## The Problem
 
-- **Document Ingestion** — Upload PDFs, DOCX, and TXT files; KnowBase parses, chunks, and embeds them into pgvector.
-- **RAG-Powered Chat** — Streamed AI answers with inline source citations. Hybrid search (vector + BM25) for best retrieval quality.
-- **Meeting Intelligence** — Upload MP4/MP3 recordings; Deepgram transcribes, GPT-4o summarizes, action items are extracted automatically.
-- **Collections** — Organize knowledge by department or topic with access controls (org-wide, department, or restricted).
-- **Admin Panel** — Manage users, collections, AI settings, ingestion jobs, costs, and audit logs.
-- **Full Audit Trail** — Every search, access, and AI decision is logged with model, token count, cost, and latency.
+Enterprises lose **$31.5B annually** from knowledge workers unable to find information (IDC). Employees spend **1.8 hours/day** searching across SharePoint, Confluence, Google Drive, Slack, and email. Meeting decisions get lost. Tribal knowledge walks out the door.
+
+**KnowBase fixes this.** Upload your docs and meetings — employees ask questions in natural language and get cited answers in seconds.
+
+---
+
+## Demo
+
+```
+Employee: "What is our refund policy for enterprise clients?"
+
+KnowBase: Based on the Customer Policies document (v3, page 12):
+          Enterprise clients receive a full refund within 30 days of
+          purchase. After 30 days, a prorated refund applies...
+
+          Sources:
+          📄 Customer Policies v3 — Page 12, Section: Refund Policy
+          📄 Enterprise Agreement Template — Page 8, Section: Terms
+```
+
+---
+
+## Features
+
+### Core
+- **RAG-Powered Chat** — Hybrid search (vector + BM25) with streamed AI responses and inline source citations
+- **Document Ingestion** — Upload PDF, DOCX, TXT → auto parse, chunk, embed into pgvector
+- **Meeting Intelligence** — Upload recordings → Deepgram transcription → AI summaries with action items
+- **Collections** — Organize knowledge by department/topic with granular access control
+
+### Enterprise
+- **Multi-Tenant** — Full data isolation via PostgreSQL RLS policies (organization_id scoping)
+- **RBAC** — Admin, Department Head, Member, Viewer roles
+- **Audit Trail** — Every search, access, and AI decision logged (model, tokens, cost, latency)
+- **Analytics Dashboard** — Query volume, resolution rates, cost tracking, knowledge gaps
+
+### AI Pipeline
+- **Hybrid Search** — 60% vector similarity + 40% BM25 keyword matching → rerank top 5
+- **Cost-Optimized** — GPT-4o for reasoning ($0.03/query), Haiku for classification ($0.001/query)
+- **Batch Embeddings** — text-embedding-3-small at $0.02/1M tokens
+- **Smart Chunking** — Recursive with 200-token overlap, metadata (page, section, source)
+
+---
+
+## Architecture
+
+```
+┌──────────────────────────────────────────────────┐
+│  Next.js Frontend (Admin + Employee UI)          │
+└──────────────────────┬───────────────────────────┘
+                       │
+              ┌────────┴────────┐
+              │   FastAPI API   │
+              │  (REST + WS)    │
+              └────────┬────────┘
+                       │
+         ┌─────────────┼─────────────┐
+         │             │             │
+    ┌────┴────┐  ┌─────┴─────┐  ┌───┴────┐
+    │Services │  │  Workers   │  │ Redis  │
+    │ (RAG,   │  │(Ingestion, │  │(Cache, │
+    │  Chat,  │  │ Transcribe,│  │ Queue) │
+    │ Meeting)│  │ Summarize) │  │        │
+    └────┬────┘  └─────┬─────┘  └────────┘
+         │             │
+    ┌────┴─────────────┴────┐
+    │  Supabase (PostgreSQL │     ┌─────────┐
+    │  + pgvector + RLS)    │────▶│  AWS S3  │
+    └───────────────────────┘     └─────────┘
+              │
+    ┌─────────┴──────────┐
+    │ OpenAI  │ Deepgram  │
+    │(LLM+Emb)│  (STT)   │
+    └─────────┴──────────┘
+```
 
 ---
 
@@ -21,301 +95,297 @@ Part of the **Zero-to-Production AI Product Engineering** course (Project P8).
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | Next.js 14+, TypeScript, Tailwind CSS |
-| Backend | Python 3.11+, FastAPI, Pydantic v2 |
-| Database | Supabase (PostgreSQL 15 + pgvector) |
-| Cache / Queue | Redis 7 |
-| AI — LLM | OpenAI GPT-4o (reasoning), GPT-4o-mini (classification) |
-| AI — Embeddings | OpenAI text-embedding-3-small (1536 dims) |
-| AI — STT | Deepgram Nova-2 (meeting transcription) |
-| Storage | AWS S3 (documents, recordings) |
-| Auth | Supabase Auth + JWT, RBAC |
-| Deployment | Docker, AWS ECS Fargate + ALB |
+| **Frontend** | Next.js 16, TypeScript, Tailwind CSS v4 |
+| **Backend** | Python 3.11+, FastAPI, Pydantic v2 |
+| **Database** | Supabase (PostgreSQL 15 + pgvector) |
+| **Cache/Queue** | Redis 7 |
+| **LLM** | OpenAI GPT-4o (reasoning) + Haiku (classification) |
+| **Embeddings** | OpenAI text-embedding-3-small (1536 dims) |
+| **Speech-to-Text** | Deepgram Nova-2 |
+| **Storage** | AWS S3 |
+| **Auth** | Supabase Auth + JWT + RBAC |
+| **Deployment** | Docker, AWS ECS Fargate + ALB |
 
 ---
 
-## Setup
+## Quick Start
 
 ### Prerequisites
 
-- Docker and Docker Compose
-- Node.js 20+
 - Python 3.11+
-- [Supabase CLI](https://supabase.com/docs/guides/cli)
-- Supabase project (or local instance via `supabase start`)
+- Node.js 20+
+- Docker & Docker Compose
+- [Supabase CLI](https://supabase.com/docs/guides/cli) (for migrations)
 
-### 1. Clone and configure environment
+### 1. Clone & Configure
 
 ```bash
-git clone https://github.com/aiagentwithdhruv/knowbase
+git clone https://github.com/aiagentwithdhruv/knowbase.git
 cd knowbase
-cp .env.example .env
+
+# Backend env
+cp backend/.env.example backend/.env
+# Edit backend/.env with your API keys
+
+# Frontend env
+cp frontend/.env.local.example frontend/.env.local
 ```
 
-Edit `.env` with your credentials:
+**Required API keys:**
 
-```env
-# Supabase
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_ANON_KEY=...
-SUPABASE_SERVICE_ROLE_KEY=...
-DATABASE_URL=postgresql://postgres:password@db.your-project.supabase.co:5432/postgres
+| Service | Get it from | Used for |
+|---------|-------------|----------|
+| Supabase | [supabase.com](https://supabase.com) | Database + Auth |
+| OpenAI | [platform.openai.com](https://platform.openai.com) | Chat + Embeddings |
+| Deepgram | [deepgram.com](https://deepgram.com) | Meeting transcription |
+| AWS S3 | [aws.amazon.com](https://aws.amazon.com) | Document/recording storage |
 
-# OpenAI
-OPENAI_API_KEY=sk-...
-
-# Deepgram (meeting transcription)
-DEEPGRAM_API_KEY=...
-
-# AWS S3
-AWS_S3_BUCKET=knowbase-documents
-AWS_ACCESS_KEY_ID=...
-AWS_SECRET_ACCESS_KEY=...
-AWS_REGION=us-east-1
-
-# App
-APP_ENV=development
-JWT_SECRET=your-jwt-secret-min-32-chars
-FRONTEND_URL=http://localhost:3000
-```
-
-### 2. Run database migrations
+### 2. Run Database Migrations
 
 ```bash
-# Option A: Against a hosted Supabase project
+# Option A: Hosted Supabase
+supabase link --project-ref <your-project-ref>
 supabase db push
 
-# Option B: Local Supabase instance
+# Option B: Local Supabase
 supabase start
 supabase db push
-
-# Seed demo data (development only — never run in production)
-supabase db reset   # or manually: psql $DATABASE_URL -f supabase/migrations/00012_seed.sql
 ```
 
-### 3. Start with Docker Compose
+### 3. Start Everything (Docker)
 
 ```bash
 docker compose up
 ```
 
-Services start at:
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:8000
-- API Docs (Swagger): http://localhost:8000/docs
-- Supabase Studio (local): http://localhost:54323
+| Service | URL |
+|---------|-----|
+| Frontend | http://localhost:3000 |
+| Backend API | http://localhost:8000 |
+| Swagger Docs | http://localhost:8000/docs |
 
-### 4. Manual startup (without Docker)
+### 4. Manual Start (Without Docker)
 
 ```bash
 # Terminal 1 — Redis
 docker run -p 6379:6379 redis:7-alpine
 
-# Terminal 2 — Backend API
-cd backend
-pip install -r requirements.txt
+# Terminal 2 — Backend
+cd backend && pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 
-# Terminal 3 — Background Workers
-cd backend
-python -m app.workers.main
+# Terminal 3 — Workers (ingestion, transcription, summarization)
+cd backend && python -m app.workers.main
 
 # Terminal 4 — Frontend
-cd frontend
-npm install
-npm run dev
+cd frontend && npm install && npm run dev
 ```
 
----
-
-## Development Workflow
-
-### Running tests
+### 5. Seed Demo Data (Optional)
 
 ```bash
-# Backend
-cd backend && pytest -v
-
-# Frontend
-cd frontend && npm test
-
-# Frontend type check
-cd frontend && npm run type-check
+psql $DATABASE_URL -f supabase/migrations/00012_seed.sql
 ```
 
-### Applying new migrations
-
-Create a new SQL file in `supabase/migrations/` following the `NNNNN_description.sql` naming convention, then:
-
-```bash
-supabase db push
-```
-
-All migrations are idempotent — safe to run multiple times.
-
-### Working with the RAG pipeline
-
-The core RAG function is `match_documents()` in migration `00011_functions.sql`. Call it from `rag_service.py`:
-
-```python
-result = await db.execute(
-    """
-    SELECT * FROM match_documents(
-        :query_embedding,
-        :organization_id,
-        :match_count,
-        :match_threshold
-    )
-    """,
-    {
-        "query_embedding": embedding.tolist(),
-        "organization_id": str(org_id),
-        "match_count": 10,
-        "match_threshold": 0.70
-    }
-)
-```
+Creates: Demo Corp org, 3 users (admin/member/viewer), 3 sample collections.
 
 ---
 
 ## Project Structure
 
 ```
-knowledge-copilot/
-  backend/
-    app/
-      main.py               # FastAPI application entry
-      core/                 # Config, security, middleware, exceptions
-      routes/               # Thin HTTP handlers (auth, chat, search, knowledge, meetings, admin, analytics, audit)
-      services/             # Business logic (chat, rag, ingestion, meeting, collection, analytics, audit)
-      repositories/         # Database access layer (document_repo, chunk_repo, conversation_repo, ...)
-      schemas/              # Pydantic v2 request/response models
-      integrations/         # OpenAI, Deepgram, Supabase, Redis, S3 clients
-      workers/              # Async background workers (ingestion, transcription, summarization)
-      tests/
-    requirements.txt
-    Dockerfile
-  frontend/
-    app/
-      (auth)/               # Login, signup pages
-      (employee)/           # Chat, search, documents, meetings
-      (admin)/              # Dashboard, collections, users, settings, audit
-    components/             # Shared UI components (chat, documents, meetings, analytics, admin)
-    hooks/                  # useWebSocket, useAuth, useSearch, useDocuments, useMeetings
-    lib/                    # API client, constants, utilities
-    services/               # API call modules per domain
-    types/                  # Shared TypeScript type definitions
-    Dockerfile
-  supabase/
-    migrations/
-      00001_extensions.sql  # uuid-ossp, vector, pg_trgm
-      00002_enums.sql       # 12 PostgreSQL enums
-      00003_core_tables.sql # organizations, users, collections
-      00004_knowledge_tables.sql # documents, document_chunks, collection_permissions
-      00005_chat_tables.sql # conversations, messages
-      00006_meeting_tables.sql   # meetings, action_items
-      00007_audit_tables.sql     # audit_logs, ai_decision_logs, ai_feedback
-      00008_api_and_jobs.sql     # api_keys, ingestion_jobs
-      00009_indexes.sql          # All performance indexes (incl. HNSW vector index)
-      00010_rls_policies.sql     # Row Level Security on all tables
-      00011_functions.sql        # match_documents(), triggers, set_updated_at()
-      00012_seed.sql             # Demo org, users, collections (dev only)
-    config.toml             # Supabase local dev config
-  docker-compose.yml        # Backend + Frontend + Redis + Worker
-  docs/
-    PRD.md
-    ARCHITECTURE.md
-    API_SPEC.md
-    DB_SCHEMA.md
-    DEPLOYMENT.md
-  CLAUDE.md                 # Engineering rules and project context
+knowbase/
+├── backend/                    # Python FastAPI
+│   ├── app/
+│   │   ├── main.py             # App entry, CORS, middleware
+│   │   ├── core/               # Config, security (JWT+RBAC), middleware
+│   │   ├── routes/             # 10 route modules (auth, chat, search, knowledge, meetings, admin, ...)
+│   │   ├── services/           # 8 business logic services (RAG, ingestion, chat, meetings, ...)
+│   │   ├── repositories/       # 12 data access repos (all org_id scoped)
+│   │   ├── schemas/            # 10 Pydantic v2 schema modules
+│   │   ├── integrations/       # OpenAI, Deepgram, Supabase, Redis, S3 clients
+│   │   └── workers/            # Background: ingestion, transcription, summarization
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/                   # Next.js 16 + TypeScript
+│   ├── app/
+│   │   ├── (auth)/             # Login, Signup
+│   │   ├── (employee)/         # Chat, Search, Documents, Meetings
+│   │   └── (admin)/admin/      # Dashboard, Collections, Users, Settings, Audit
+│   ├── components/             # 30+ components (chat, search, documents, meetings, admin, UI)
+│   ├── hooks/                  # useWebSocket, useAuth, useSearch, useDocuments, useMeetings
+│   ├── services/               # 9 API service modules
+│   ├── types/                  # Shared TypeScript types
+│   └── Dockerfile
+├── supabase/
+│   └── migrations/             # 12 SQL migrations (tables, indexes, RLS, functions, seed)
+├── docs/
+│   ├── PRD.md                  # Product requirements (16 modules)
+│   ├── ARCHITECTURE.md         # System architecture + data flows
+│   ├── API_SPEC.md             # 50+ endpoints, WebSocket protocol
+│   ├── DB_SCHEMA.md            # 15 tables, enums, RLS policies
+│   └── DEPLOYMENT.md           # Docker, AWS ECS, CI/CD
+├── docker-compose.yml          # Full local dev stack
+└── CLAUDE.md                   # AI coding instructions
+```
+
+**By the numbers:** 192 files | 6,100+ lines Python | 7,200+ lines TypeScript | 1,700+ lines SQL
+
+---
+
+## Database
+
+15 tables with full multi-tenant isolation:
+
+| Group | Tables |
+|-------|--------|
+| **Core** | `organizations`, `users`, `collections` |
+| **Knowledge** | `documents`, `document_chunks` (pgvector), `collection_permissions` |
+| **Chat** | `conversations`, `messages` |
+| **Meetings** | `meetings`, `action_items` |
+| **Audit** | `audit_logs`, `ai_decision_logs`, `ai_feedback` |
+| **Infra** | `api_keys`, `ingestion_jobs` |
+
+**Key design:**
+- HNSW vector index on `document_chunks.embedding` for sub-100ms similarity search
+- GIN index on content for BM25 full-text search
+- RLS policies on ALL tables (organization_id isolation)
+- Denormalized counts via triggers (document_count, message_count)
+- `match_documents()` SQL function for RAG retrieval
+
+---
+
+## API Reference
+
+Base: `/api/v1` | Auth: JWT Bearer token | Format: JSON
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/auth/login` | Login (email + password) |
+| `POST` | `/auth/signup` | Register new account |
+| `GET` | `/auth/me` | Current user profile |
+| `WS` | `/ws/chat/{conversation_id}` | **Streaming AI chat** (WebSocket) |
+| `POST` | `/chat/completions` | Sync chat (REST fallback) |
+| `POST` | `/search` | Hybrid vector + BM25 search |
+| `POST` | `/knowledge/documents` | Upload document (multipart) |
+| `GET` | `/knowledge/documents` | List documents |
+| `POST` | `/knowledge/collections` | Create collection |
+| `POST` | `/meetings` | Upload meeting recording |
+| `GET` | `/meetings/{id}/summary` | AI summary + action items |
+| `POST` | `/feedback` | Rate AI response (thumbs up/down) |
+| `GET` | `/analytics/dashboard` | Usage + cost metrics |
+| `GET` | `/audit/logs` | Audit trail (admin) |
+| `GET` | `/health` | Health check |
+
+**WebSocket Chat Protocol:**
+```json
+// Client → Server
+{"type": "message", "content": "What is our refund policy?"}
+
+// Server → Client (streamed)
+{"type": "chunk", "content": "Based on ", "index": 0}
+{"type": "chunk", "content": "the Customer Policies...", "index": 1}
+{"type": "citations", "sources": [{"title": "Customer Policies v3", "page": 12}]}
+{"type": "done", "message_id": "uuid", "tokens_used": 523}
+```
+
+Full spec (50+ endpoints): [`docs/API_SPEC.md`](docs/API_SPEC.md)
+
+---
+
+## RAG Pipeline
+
+```
+┌─────────────────────────────────────────────┐
+│  INGESTION (async, per document)            │
+│                                             │
+│  Upload → S3 → Parse (PDF/DOCX/TXT)        │
+│  → Chunk (1024 tokens, 200 overlap)         │
+│  → Embed (OpenAI, batch 100)               │
+│  → Store in pgvector                        │
+└─────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────┐
+│  RETRIEVAL (real-time, per query)           │
+│                                             │
+│  Query → Embed → Vector search (top 10)     │
+│  + BM25 keyword search (top 10)             │
+│  → Merge (0.6 vector + 0.4 keyword)         │
+│  → Rerank → Top 5 chunks                    │
+│  → GPT-4o generates cited answer            │
+│  → Stream via WebSocket                     │
+└─────────────────────────────────────────────┘
 ```
 
 ---
 
-## Database Schema Overview
+## Cost Estimates
 
-15 tables across 6 groups:
-
-| Group | Tables |
-|-------|--------|
-| Core | `organizations`, `users`, `collections` |
-| Knowledge | `documents`, `document_chunks`, `collection_permissions` |
-| Chat | `conversations`, `messages` |
-| Meetings | `meetings`, `action_items` |
-| Audit | `audit_logs`, `ai_decision_logs`, `ai_feedback` |
-| Infrastructure | `api_keys`, `ingestion_jobs` |
-
-Key design decisions:
-- Multi-tenant isolation via `organization_id` on every table + RLS policies
-- `document_chunks.embedding vector(1536)` with HNSW index for sub-100ms similarity search
-- Denormalized `document_count` and `message_count` maintained by triggers
-- Soft delete via `deleted_at` on documents, collections, conversations, meetings
-- Admin-only RLS on audit_logs, ai_decision_logs, api_keys
-
-Full schema: `docs/DB_SCHEMA.md`
-
----
-
-## Key API Endpoints
-
-Base path: `/api/v1`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/auth/login` | Email + password login |
-| GET | `/auth/me` | Current user profile |
-| WebSocket | `/ws/chat/{conversation_id}` | Streaming AI chat |
-| POST | `/search` | Hybrid vector + BM25 search |
-| POST | `/knowledge/documents` | Upload a document |
-| GET | `/knowledge/documents` | List documents (with filters) |
-| POST | `/meetings` | Upload a meeting recording |
-| GET | `/meetings/{id}/summary` | Meeting summary + action items |
-| GET | `/analytics/dashboard` | Usage and cost metrics |
-| GET | `/audit/logs` | Audit log (admin only) |
-| GET | `/health` | Health check |
-
-Full API spec (50+ endpoints): `docs/API_SPEC.md`
+| Operation | Cost | Notes |
+|-----------|------|-------|
+| Chat query | ~$0.01-0.03 | Embedding + GPT-4o completion |
+| Document ingestion | ~$0.01/page | Parsing + embedding |
+| Meeting transcription | $0.0043/min | Deepgram Nova-2 |
+| Monthly (50 users, Pro) | ~$165-350 | All infrastructure included |
 
 ---
 
 ## Deployment
 
-### Docker (production build)
+### Docker (Production)
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+docker compose up -d
 ```
 
 ### AWS ECS Fargate
 
-Full Terraform + CI/CD setup: `docs/DEPLOYMENT.md`
+Full deployment guide with ALB, ElastiCache, S3, CloudWatch, GitHub Actions CI/CD:
 
-Architecture:
-- ALB in front of ECS services (backend + frontend containers)
-- ElastiCache Redis (managed)
-- Supabase hosted (or RDS PostgreSQL + pgvector extension)
-- S3 for file storage with presigned URLs
-- CloudWatch for logs, X-Ray for tracing
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 
 ---
 
-## Cost Targets
+## Documentation
 
-| Operation | Target Cost |
-|-----------|-------------|
-| AI chat query | < $0.03 |
-| Document page ingestion | < $0.01 |
-| Meeting transcription | $0.005/min |
-| Monthly (100 active users) | < $200 |
+| Document | Description |
+|----------|-------------|
+| [`docs/PRD.md`](docs/PRD.md) | Product requirements — 16 modules, user flows, pricing, milestones |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System architecture, data flows, AI pipeline, cost analysis |
+| [`docs/API_SPEC.md`](docs/API_SPEC.md) | 50+ endpoints, WebSocket protocol, rate limits |
+| [`docs/DB_SCHEMA.md`](docs/DB_SCHEMA.md) | 15 tables, 12 enums, RLS policies, indexes |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Docker, AWS ECS, CI/CD, monitoring |
 
 ---
 
-## References
+## Built With
 
-- Product Requirements: `docs/PRD.md`
-- Architecture: `docs/ARCHITECTURE.md`
-- API Specification: `docs/API_SPEC.md`
-- Database Schema: `docs/DB_SCHEMA.md`
-- Deployment Guide: `docs/DEPLOYMENT.md`
-- Course Context: `../COURSE-CONTEXT.md`
+This project was built as part of the **Zero-to-Production: AI Product Engineering** course by [Euron](https://euron.one). It demonstrates production-grade AI system design — from RAG pipelines and multi-tenant databases to real-time streaming and enterprise security.
+
+**Course:** 8 production-grade AI products, each sellable as SaaS ($2K-$25K).
+
+---
+
+## Contributing
+
+1. Fork the repo
+2. Create your feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE) for details.
+
+---
+
+## Author
+
+**Dhruv** — AI Architect & Product Lead
+
+- GitHub: [@aiagentwithdhruv](https://github.com/aiagentwithdhruv)
+- LinkedIn: [AIwithDhruv](https://linkedin.com/in/aiwithdhruv)
+- Portfolio: [aiwithdhruv.com](https://aiwithdhruv.com)
